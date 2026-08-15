@@ -63,6 +63,48 @@ export function groupMessageParts(parts: UIMessagePart[]): MessagePartBlock[] {
   return result;
 }
 
+/**
+ * 🏠 墨渡小筑定制：长消息拆短句
+ * 把长文本按句末标点拆成多个短句片段，一段一个小气泡。
+ * - 太短的文本不拆（避免碎片化）
+ * - 含 markdown 块级语法（标题/列表/引用/代码块）时不拆（避免破坏格式）
+ */
+function splitLongText(text: string): string[] {
+  const trimmed = text.trim();
+  if (trimmed.length <= 60) return [text];
+
+  // markdown 块级标记检测：拆了会破坏格式，直接不拆
+  if (/(^|\n)\s*(#{1,6}\s|[-*+]\s|\d+\.\s|>\s|```)/.test(trimmed)) {
+    return [text];
+  }
+
+  const segments: string[] = [];
+  let current = "";
+
+  // 按中英文句末标点切分（保留标点）
+  const pieces = trimmed.split(/(?<=[。！？!?；;])/);
+  for (const piece of pieces) {
+    current += piece;
+    if (current.length >= 12 && /[。！？!?；;]$/.test(current)) {
+      segments.push(current);
+      current = "";
+    }
+  }
+  if (current.trim()) segments.push(current);
+
+  // 合并过短的碎片，避免一两个字飘一个气泡
+  const merged: string[] = [];
+  for (const seg of segments) {
+    if (merged.length > 0 && (seg.length < 8 || merged[merged.length - 1].length + seg.length <= 30)) {
+      merged[merged.length - 1] += seg;
+    } else {
+      merged.push(seg);
+    }
+  }
+
+  return merged.length > 1 ? merged : [text];
+}
+
 interface MessagePartsProps {
   parts: UIMessagePart[];
   loading?: boolean;
@@ -77,8 +119,30 @@ function renderContentPart(
   onClickCitation?: (id: string) => void,
 ) {
   switch (part.type) {
-    case "text":
-      return <TextPart text={part.text} isAnimating={loading} onClickCitation={onClickCitation} />;
+    case "text": {
+      // 流式渲染中不拆，等消息稳定后再分段
+      if (loading) {
+        return <TextPart text={part.text} isAnimating={loading} onClickCitation={onClickCitation} />;
+      }
+      const segments = splitLongText(part.text);
+      if (segments.length <= 1) {
+        return <TextPart text={part.text} onClickCitation={onClickCitation} />;
+      }
+      // 🏠 墨渡小筑：一个短句一个气泡
+      return (
+        <div className="flex flex-col gap-1.5">
+          {segments.map((segment, segmentIndex) => (
+            <div
+              key={`${segmentIndex}-${segment.length}`}
+              data-message-bubble
+              className="max-w-[85%] rounded-lg bg-muted px-4 py-2"
+            >
+              <TextPart text={segment} onClickCitation={onClickCitation} />
+            </div>
+          ))}
+        </div>
+      );
+    }
     case "image":
       return <ImagePart url={part.url} />;
     case "video":
