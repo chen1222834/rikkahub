@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import type { ReasoningPart, ToolPart, UIMessagePart } from "~/types";
 
+import { useBubbleMode } from "~/lib/bubble-mode";
 import { ChainOfThought } from "./chain-of-thought";
 import { AudioPart } from "./parts/audio-part";
 import { DocumentPart } from "./parts/document-part";
@@ -136,6 +137,7 @@ function renderContentPart(
   t: (key: string, options?: Record<string, unknown>) => string,
   loading?: boolean,
   onClickCitation?: (id: string) => void,
+  splitMode = false,
 ) {
   switch (part.type) {
     case "text": {
@@ -143,7 +145,8 @@ function renderContentPart(
       if (loading) {
         return <TextPart text={part.text} isAnimating={loading} onClickCitation={onClickCitation} />;
       }
-      const segments = splitLongText(part.text);
+      // 🏠 墨渡小筑：仅分段模式下拆句
+      const segments = splitMode ? splitLongText(part.text) : [part.text];
       if (segments.length <= 1) {
         return <TextPart text={part.text} onClickCitation={onClickCitation} />;
       }
@@ -188,6 +191,8 @@ export const MessageParts = React.memo(({
   onClickCitation,
 }: MessagePartsProps) => {
   const { t } = useTranslation("message");
+  // 🏠 墨渡小筑：读取气泡模式（normal/split）
+  const bubbleMode = useBubbleMode();
   const groupedParts = React.useMemo(() => groupMessageParts(parts), [parts]);
 
   return (
@@ -244,7 +249,7 @@ export const MessageParts = React.memo(({
 
         return (
           <React.Fragment key={`content-${block.index}`}>
-            {renderContentPart(block.part, t, loading, onClickCitation)}
+            {renderContentPart(block.part, t, loading, onClickCitation, bubbleMode === "split")}
           </React.Fragment>
         );
       })}
