@@ -43,7 +43,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
 function AppContent() {
   useSettingsSubscription();
   return (
-    <ThemeProvider defaultTheme="system">
+    // 🏠 墨渡小筑：默认主题设为奶油原木小屋风
+    <ThemeProvider defaultTheme="system" defaultColorTheme="modu-xiaozhu">
       <Outlet />
       <WebAuthGate />
       <Toaster position="top-center"/>
