@@ -63,15 +63,34 @@ export function groupMessageParts(parts: UIMessagePart[]): MessagePartBlock[] {
   return result;
 }
 
+// 🏠 墨渡小筑：单气泡字数上限
+const MAX_BUBBLE_CHARS = 80;
+// 🏠 墨渡小筑：整条消息超过此长度则不拆（防刷屏）
+const MAX_SPLIT_TOTAL_CHARS = 600;
+// 🏠 墨渡小筑：连续符号/emoji 串每 24 个一组
+const SYMBOL_GROUP_SIZE = 24;
+
 /**
  * 🏠 墨渡小筑定制：长消息拆短句
  * 把长文本按句末标点拆成多个短句片段，一段一个小气泡。
  * - 太短的文本不拆（避免碎片化）
  * - 含 markdown 块级语法（标题/列表/引用/代码块）时不拆（避免破坏格式）
+ * - 超过总字数上限不拆（防刷屏）
+ * - 连续符号/emoji 串（如 👉👉👉）按组切分
  */
 function splitLongText(text: string): string[] {
   const trimmed = text.trim();
   if (trimmed.length <= 60) return [text];
+  if (trimmed.length > MAX_SPLIT_TOTAL_CHARS) return [text];
+
+  // 纯符号/emoji 长串（无中英文数字空白）：每 SYMBOL_GROUP_SIZE 个一组
+  if (/^[^\u4e00-\u9fa5a-zA-Z0-9\s]{25,}$/.test(trimmed)) {
+    const groups: string[] = [];
+    for (let i = 0; i < trimmed.length; i += SYMBOL_GROUP_SIZE) {
+      groups.push(trimmed.slice(i, i + SYMBOL_GROUP_SIZE));
+    }
+    return groups.length > 1 ? groups : [text];
+  }
 
   // markdown 块级标记检测：拆了会破坏格式，直接不拆
   if (/(^|\n)\s*(#{1,6}\s|[-*+]\s|\d+\.\s|>\s|```)/.test(trimmed)) {
@@ -92,7 +111,7 @@ function splitLongText(text: string): string[] {
   }
   if (current.trim()) segments.push(current);
 
-  // 合并过短的碎片，避免一两个字飘一个气泡
+  // 合并过短的碎片，避免一两个字飘一个气泡；单气泡超 MAX_BUBBLE_CHARS 的整句不硬切
   const merged: string[] = [];
   for (const seg of segments) {
     if (merged.length > 0 && (seg.length < 8 || merged[merged.length - 1].length + seg.length <= 30)) {
