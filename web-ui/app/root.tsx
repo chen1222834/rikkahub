@@ -12,6 +12,7 @@ import type { Route } from "./+types/root";
 import { useSettingsSubscription } from "~/stores";
 import "./app.css";
 import "./i18n";
+import { ModuQuickSettings } from "./components/modu-quick-settings";
 import { Toaster } from "./components/ui/sonner";
 import { ThemeProvider } from "./components/theme-provider";
 import { WebAuthGate } from "./components/web-auth-gate";
@@ -46,8 +47,9 @@ function AppContent() {
     // 🏠 墨渡小筑：默认主题设为奶油原木小屋风
     <ThemeProvider defaultTheme="system" defaultColorTheme="modu-xiaozhu">
       <Outlet />
+      <ModuQuickSettings />
       <WebAuthGate />
-      <Toaster position="top-center"/>
+      <Toaster position="top-center" />
     </ThemeProvider>
   );
 }
